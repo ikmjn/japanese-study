@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fb" />
+    <meta name="description" content="Japanese Study — 让日语学习有迹可循。" />
+    <title>Japanese Study</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./src/app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="主导航">
+        <a class="brand" href="#home" aria-label="Japanese Study 首页">
+          <span class="brand-mark" aria-hidden="true"><span>あ</span></span>
+          <span class="brand-name">Japanese<span>Study</span></span>
+        </a>
+        <div class="side-scroll">
+          <div class="nav-label">学习空间</div>
+          <nav class="nav-list" id="primaryNav"></nav>
+          <div class="nav-label nav-label-library">内容库</div>
+          <nav class="nav-list" id="libraryNav"></nav>
+        </div>
+        <div class="sidebar-bottom">
+          <div class="streak-mini"><span class="streak-flame">✦</span><span><strong id="streakCount">0</strong><small>天连续学习</small></span><span class="streak-arrow">↗</span></div>
+          <button class="profile-button" id="profileButton" type="button">
+            <span class="avatar">和</span><span class="profile-copy"><strong>我的学习空间</strong><small>本地学习者</small></span><span class="profile-more">···</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-panel">
+        <header class="topbar">
+          <div class="breadcrumb"><span>学习空间</span><span class="crumb-sep">/</span><strong id="pageCrumb">首页</strong></div>
+          <div class="top-actions">
+            <span class="date-pill" id="dateLabel"></span>
+            <label class="global-level-label" for="globalLevel">等级</label>
+            <select class="select global-level" id="globalLevel" aria-label="选择 JLPT 等级">
+              <option>全部等级</option><option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option>
+            </select>
+            <button class="icon-button voice-settings-button" id="voiceSettings" type="button" title="日语语音设置" aria-label="日语语音设置">♫<span class="button-label">语音</span></button>
+            <button class="icon-button" id="immersionToggle" type="button" title="切换日语沉浸模式" aria-label="切换日语沉浸模式"><span class="immersion-icon">文</span><span class="button-label">沉浸模式</span></button>
+            <button class="icon-button theme-button" id="themeToggle" type="button" title="切换主题" aria-label="切换深色或浅色主题"><span id="themeIcon">☾</span></button>
+          </div>
+        </header>
+        <section class="page-content" id="viewRoot" aria-live="polite"></section>
+        <footer class="site-footer"><a href="./data-sources.html">数据来源与许可</a><span>Japanese Study · 学习记录保存在本机浏览器</span></footer>
+      </main>
+    </div>
+    <div id="modalRoot"></div>
+    <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+  </body>
+</html>
