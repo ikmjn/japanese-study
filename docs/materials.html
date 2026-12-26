@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的资料 · Japanese Study</title>
+<link rel="stylesheet" href="./styles.css">
+<style>
+body{min-height:100vh}
+main{max-width:960px;margin:auto;padding:24px 16px 80px}
+h1{margin:12px 0 4px}
+a{color:inherit;text-decoration:none}
+section{margin:18px 0;padding:16px}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-top:12px}
+input,select,button,a,.btn{min-width:0;min-height:44px;display:inline-flex;align-items:center;transition:transform .15s,opacity .15s}
+.input,.select{font-size:16px;min-height:44px}
+.btn{font-size:14px;transition:transform .15s,opacity .15s}
+button:active,a:active,.btn:active{transform:scale(.97)}
+#list>*{display:block;width:100%;text-align:left;padding:14px 6px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;overflow-wrap:anywhere;font-size:16px}
+small{display:block;font-size:13px;opacity:.75}
+#list>*:hover, #list>.playing{color:var(--accent-dark);background:var(--accent-soft)}
+audio{width:100%;margin-top:8px}
+#player{position:sticky;top:4px;z-index:1;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+nav{display:flex;justify-content:space-between;align-items:center}
+label{cursor:pointer}
+label:focus-within{outline:2px solid var(--accent)}
+input[type=file]{position:absolute;width:1px;opacity:0;pointer-events:none}
+@media(max-width:600px){.filters{grid-template-columns:1fr 1fr}#book{grid-column:span 2}}
+@media(prefers-reduced-motion:no-preference){main,section,#list>*{animation:enter .18s ease-out}@keyframes enter{from{opacity:0;transform:translateY(4px)}}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
+</style>
+<body>
+<main>
+<a href="./#home">返回学习首页</a>
+<h1>我的资料</h1>
+<p>在本机听录音、读教材。手动选择的文件只在当前设备使用，刷新后需重新选择。等级根据文件名和目录推测。</p>
+<label class="btn btn-primary">选择资料文件夹<input type="file" id="folder" webkitdirectory multiple></label>
+<label class="btn btn-secondary">选择文件<input type="file" id="files" multiple></label>
+<section class="card">
+<input class="input" type="search" id="query" placeholder="搜索教材、课次或文件名" aria-label="搜索资料">
+<div class="filters">
+<select class="select" id="book" aria-label="教材"><option value="">全部教材</option></select>
+<select class="select" id="level" aria-label="等级"><option value="">全部等级</option><option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option><option>未分级</option></select>
+<select class="select" id="kind" aria-label="类型"><option value="">全部类型</option><option>录音</option><option>PDF</option><option>电子书</option><option>表格</option><option>压缩包</option><option>图片</option><option>其他</option></select>
+</div>
+</section>
+<section class="card" id="player" hidden><strong id="track"></strong><audio controls></audio>
+<nav><button class="btn" id="prev">上一段</button><button class="btn" id="speed">正常速度</button><button class="btn" id="next">下一段</button></nav></section>
+<p id="count" role="status">请选择文件夹或文件</p>
+<div id="list"></div>
+<nav hidden id="pager"><button class="btn" id="back">上一页</button><span id="page"></span><button class="btn" id="more">下一页</button></nav>
+</main>
+<script type="module">
+import {loadState} from './src/core.js';
+document.body.classList.toggle('dark',loadState().theme==='dark');
+const $=id=>document.getElementById(id);
+const audio=document.querySelector('audio');
+const types={mp3:'录音',m4a:'录音',wav:'录音',pdf:'PDF',xlsx:'表格',zip:'压缩包',rar:'压缩包',epub:'电子书',azw3:'电子书',jpg:'图片'};
+const order=new Intl.Collator('ja',{numeric:true});
+let items=[],results=[],tracks=[],current,page=0;
+const size=40;
+function entry(path,source){
+  const parts=path.split('/');
+  const name=parts.pop();
+  const ext=name.split('.').pop().toLowerCase();
+  const level=[name,...parts.slice().reverse()].map(s=>s.normalize('NFKC').toUpperCase().match(/N[1-5](?![0-9])/g)).find(matches=>matches?.length===1);
+  return {path,name,source,book:parts.length?parts[0]:'单独文件',level:level?level[0]:'未分级',kind:Object.hasOwn(types,ext)?types[ext]:'其他',folder:parts.join(' / ')};
+}
+function url(item){
+  if(typeof item.source==='string')return item.source;
+  if(!item.url)item.url=URL.createObjectURL(item.source);
+  return item.url;
+}
+function load(data){
+  audio.pause();audio.removeAttribute('src');audio.load();$('player').hidden=true;current=undefined;
+  for(const item of items)if(item.url)URL.revokeObjectURL(item.url);
+  items=data.sort((a,b)=>order.compare(a.path,b.path));
+  $('book').length=1;
+  for(const book of new Set(items.map(x=>x.book)))$('book').add(new Option(book,book));
+  for(const key of ['book','kind','level','query'])$(key).value='';
+  filter();
+}
+function filter(){
+  const q=$('query').value.trim().toLowerCase();
+  results=items.filter(x=>['book','kind','level'].every(k=>!$(k).value||x[k]===$(k).value)&&x.path.toLowerCase().includes(q));
+  tracks=results.filter(x=>x.kind==='录音');
+  page=0;render();
+}
+function render(){
+  $('count').textContent=results.length+' 个文件 · '+tracks.length+' 段录音 · '+results.filter(x=>x.kind==='PDF').length+' 份 PDF';
+  $('list').replaceChildren();
+  for(const item of results.slice(page*size,(page+1)*size)){
+    const sound=item.kind==='录音';
+    const row=document.createElement(sound?'button':'a');
+    const meta=document.createElement('small');
+    meta.textContent=[item.level,item.kind,item.folder].filter(Boolean).join(' · ');
+    row.append(item.name,meta);
+    if(sound){row.onclick=()=>play(item);row.classList.toggle('playing',current===item)}
+    else{
+      row.href=url(item);
+      if(['PDF','图片'].includes(item.kind)){row.target='_blank';row.rel='noopener'}
+      else{row.download=item.name;meta.prepend('下载 · ')}
+    }
+    $('list').append(row);
+  }
+  const index=tracks.indexOf(current);
+  $('prev').disabled=index<=0;
+  $('next').disabled=index<0||index===tracks.length-1;
+  $('pager').hidden=results.length<=size;
+  $('page').textContent=(page+1)+' / '+Math.ceil(results.length/size);
+  $('back').disabled=page===0;
+  $('more').disabled=(page+1)*size>=results.length;
+}
+function play(item){
+  current=item;
+  $('player').hidden=false;
+  $('track').textContent=item.name;
+  audio.src=url(item);
+  audio.playbackRate=audio.defaultPlaybackRate;
+  audio.play().catch(error=>{if(current===item&&error.name!=='AbortError')$('track').textContent='无法播放 '+item.name+' · '+error.message});
+  render();
+}
+$('prev').onclick=()=>play(tracks[tracks.indexOf(current)-1]);
+$('next').onclick=()=>play(tracks[tracks.indexOf(current)+1]);
+$('speed').onclick=()=>{
+  audio.playbackRate=audio.defaultPlaybackRate=audio.defaultPlaybackRate===1 ? 0.85 : 1;
+  $('speed').textContent=audio.playbackRate===1?'正常速度':'慢速 0.85×';
+};
+for(const key of ['query','book','kind','level'])$(key).oninput=filter;
+for(const key of ['back','more'])$(key).onclick=()=>{page+=key==='more'?1:-1;render();$('count').scrollIntoView()};
+for(const key of ['files','folder'])$(key).onchange=e=>{
+  const data=Array.from(e.target.files).filter(f=>!f.name.startsWith('.')).map(f=>entry(f.webkitRelativePath?f.webkitRelativePath.split('/').slice(1).join('/'):f.name,f));
+  if(data.length)load(data);
+  e.target.value='';
+};
+if(location.hostname==='127.0.0.1'){
+  const response=await fetch('/materials/index');
+  if(response.ok&&!items.length){
+    const paths=await response.json();
+    if(paths.length&&!items.length)load(paths.map((path,i)=>entry(path,'/materials/'+i)));
+  }
+}
+</script>
+</body>
+</html>
